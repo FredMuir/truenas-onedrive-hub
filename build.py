@@ -8,15 +8,17 @@ from pathlib import Path
 import re
 
 BASE = Path(__file__).parent / "hub"
-VERSION = "1.1.0"
-HUB = """## OneDrive Hub · v1.1.0
-在 NAS 上选择性双向同步 OneDrive 个人版。常驻文件可通过 NFS 编辑，其他文件通过 WebDAV 只读访问。
+VERSION = "1.2.0"
+HUB = """## OneDrive Hub · v1.2.0
+在 NAS 上选择性双向同步 OneDrive 个人版。常驻文件可通过 NFS 编辑，其他文件通过 Ubuntu od-edit 按需读写，WebDAV 仍只读。
 
 ### 使用方法
 1. 打开「网盘管理」，用 admin 登录。在「云端文件」勾选文件或目录，点「始终保留」。
 2. 等「常驻管理」显示已常驻，再从 live 共享编辑。约每 3 分钟检查一次，右键或 ⋯ 可立即同步、暂停和重试。
 3. 按需缓存默认 5 GiB。调整或清空会短暂断开 WebDAV。异常请查看「活动记录」。
 4. 释放前关闭写入。释放会校验并移除 NAS 副本，停止同步则保留副本。直接删除可能同步到云端。不要释放正在被其他应用使用的目录。
+
+5. 按需编辑单文件最大 64 MiB。写入持久队列后自动上传，冲突时保留两端。暂停全部也会暂停上传。
 
 ### 密码管理
 1. 点击「修改或重置密码」，核对当前登录模式，输入 TrueNAS 系统 admin 密码。无需旧 Hub 密码。
@@ -52,7 +54,7 @@ def build(ip, dataset, uid, pin):
     binary=dict(image='rclone/rclone:1.76.1',entrypoint=['/bin/sh','-ec'],
         command=['cp /usr/local/bin/rclone /binshare/rc.new && chmod 755 /binshare/rc.new && mv /binshare/rc.new /binshare/rclone'],
         volumes=['binary:/binshare'],restart='no')
-    main=service('hub.py',['hub.py','access.py','index.html'],[18444,18443],['binary:/binshare:ro',bind('','/data')],
+    main=service('hub.py',['hub.py','access.py','index.html','outbox.py'],[18444,18443],['binary:/binshare:ro',bind('','/data')],
         dict(RC='/binshare/rclone',HOME='/data/private',TZ='CST-8'))
     main.update(depends_on={'binary':{'condition':'service_completed_successfully'}},stop_grace_period='90s')
     admin=service('manage.py',['manage.py','access.py'],[18445],

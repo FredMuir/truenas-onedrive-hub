@@ -6,6 +6,9 @@ dist/
 .env*
 *.xml
 *.key
+*.sqlite*
+*.bin
+*.jsonl
 *.crt
 *.pem
 *.conf

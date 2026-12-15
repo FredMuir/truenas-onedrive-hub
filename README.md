@@ -1,8 +1,8 @@
 # OneDrive Hub for TrueNAS
 
-把 OneDrive 个人版接入 TrueNAS SCALE。常用目录保留 NAS 副本并双向同步，其他文件通过只读 WebDAV 按需打开。Ubuntu 只挂载 NAS，无需保存微软授权。
+把 OneDrive 个人版接入 TrueNAS SCALE。常用目录保留 NAS 副本并双向同步，其他文件通过 Ubuntu 的 ~/od-edit 按需编辑，~/od-cloud 提供只读浏览。Ubuntu 只挂载 NAS，无需保存微软授权。
 
-**[下载 v1.1.0](https://github.com/FredMuir/truenas-onedrive-hub/releases/tag/v1.1.0)** · [安装与升级](INSTALL.md) · [版本记录](CHANGELOG.md)
+**[下载 v1.2.0](https://github.com/FredMuir/truenas-onedrive-hub/releases/tag/v1.2.0)** · [安装与升级](INSTALL.md) · [版本记录](CHANGELOG.md)
 
 ## 一个应用，两个入口
 
@@ -11,7 +11,13 @@
 | hub | 浏览、勾选常驻项、双向同步、缓存统计与只读 WebDAV | 18444 管理、18443 WebDAV |
 | settings | 验证管理员身份，选择跟随 TrueNAS 密码或重置独立网页密码 | 18445 |
 
-安装后，进入 TrueNAS 的「应用 → 已安装」，选择 od-hub查看简介和操作说明。两个服务分别使用独立的容器网络，密码服务仅挂载登录策略目录与只读 TLS 文件。整应用重启时两个入口会同时中断。两个网页均有可展开的「使用方法」。
+安装后，进入 TrueNAS 的「应用 → 已安装」，选择 od-hub 查看简介和操作说明。两个服务分别使用独立的容器网络，密码服务仅挂载登录策略目录与只读 TLS 文件。整应用重启时两个入口会同时中断。两个网页均有可展开的「使用方法」。
+
+## 按需编辑
+
+[安装编辑挂载](INSTALL.md#按需编辑挂载)后，在 Ubuntu 的 `~/od-edit` 打开已有目录，直接创建、修改、改名或删除普通文件。单文件上限 **64 MiB**，常驻范围请继续在 NFS 编辑。该功能面向一个受信任的 Ubuntu 用户，不支持目录变更、并发写入同一文件或需要完整 POSIX 语义的应用。
+
+保存成功表示 NAS 已接收写入。网页显示待上传数量及冲突。网络恢复后服务自动重试，请等待上传验证成功再从其他设备修改。读缓存清理不影响写入队列。NAS 离线时保存会失败，请另存本地。
 
 ## 日常使用
 

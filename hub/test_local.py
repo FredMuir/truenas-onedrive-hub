@@ -34,3 +34,4 @@ for p in ['../file','a/../b','/root','x:y','a\\b','']:
  try:h.path(p);raise AssertionError()
  except ValueError:pass
 print('paths passed')
+h.edits.sql.close()

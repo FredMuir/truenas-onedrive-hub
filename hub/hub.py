@@ -136,6 +136,8 @@ def worker():
     r.update(error=str(e),release=False);save('已暂停 '+p+' '+str(e))
   finally:
    with lock:busy=''
+import outbox
+edits=outbox.Outbox(sys.modules[__name__])
 def action(q):
  with lock:
   op=q['op'];pins=db['pins']
@@ -150,6 +152,10 @@ def action(q):
    batch={}
    for x in q['items']:
     p=x['path'];a=path(p)
+    if any(outbox.overlaps(p,k) for k in edits.paths()):raise ValueError('该路径有待上传内容')
+    with edits.sql:
+     for k, in edits.sql.execute('select p from files').fetchall():
+      if outbox.overlaps(p,k):edits.sql.execute('delete from files where p=?',(k,))
     if not isinstance(x['dir'],bool):raise ValueError('类型错误')
     for k in [*pins,*batch]:
      u,v=p.casefold()+'/',k.casefold()+'/'
@@ -182,6 +188,7 @@ class Handler(BaseHTTPRequestHandler):
   if not self.auth():return self.send(b'Login required',status=401)
   self.send(Path(__file__).with_name('index.html').read_bytes(),'text/html')
  def do_POST(self):
+  if self.path=="/edit":return outbox.serve(self,edits)
   if not self.auth():return self.send(b'{}',status=401)
   if self.headers.get('X-Hub')!='1' or self.headers.get('Origin')!='https://'+self.headers.get('Host',''):return self.send(b'{}',status=403)
   try:
@@ -189,7 +196,7 @@ class Handler(BaseHTTPRequestHandler):
    if q['op']=='list':return self.send(json.dumps(listing(q['path'])).encode())
    if q['op']!='status':action(q)
    cache=stats()
-   with lock:self.send(json.dumps(dict(**db,cache=cache,busy=busy,free=shutil.disk_usage(LIVE).free)).encode())
+   with lock:self.send(json.dumps(dict(**db,edits=edits.info(),cache=cache,busy=busy,free=shutil.disk_usage(LIVE).free)).encode())
   except Exception as e:self.send(json.dumps({'error':str(e)}).encode(),status=400)
 def health():
  while True:
@@ -206,4 +213,5 @@ if __name__=='__main__':
  server.socket=ctx.wrap_socket(server.socket,server_side=True)
  restart();threading.Thread(target=worker,daemon=True).start()
  threading.Thread(target=health,daemon=True).start()
+ threading.Thread(target=edits.loop,daemon=True).start()
  server.serve_forever()

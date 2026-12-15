@@ -3,7 +3,7 @@ from pathlib import Path
 import argparse
 import configparser
 import os
-import shutil
+import shutil,secrets
 import ipaddress
 from hub.keys import keys
 
@@ -24,6 +24,7 @@ def main():
     dest.mkdir(parents=True)
     (_,password)=keys(dest,ip)
     (dest/'hub-auth').mkdir()
+    (dest/'edit.key').write_text(secrets.token_urlsafe(48))
     shutil.copyfile(opts.config,dest/'rclone.conf')
     (dest/'.hub-ready').touch()
     print('Store this WebDAV password in a password manager. User: odread')

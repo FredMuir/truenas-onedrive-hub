@@ -10,7 +10,7 @@ class UI(BaseHTTPRequestHandler):
         body=f'''<!doctype html><html lang="zh"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>OneDrive Hub · 密码管理</title>
 <style>*{{box-sizing:border-box}}body{{background:#f3f7fb;color:#18324d;font:16px/1.65 system-ui;margin:6vh auto;max-width:570px;padding:16px}}main{{padding:30px;background:white;border:1px solid #dae3ed;border-radius:18px}}a,small{{color:#145bb4}}h1{{font-size:25px}}input,button{{font:inherit;border-radius:9px;border:1px solid #becfe0;padding:9px;width:100%;margin:5px 0 14px}}button{{background:#1058c4;color:white;cursor:pointer}}details{{margin-top:12px}}summary{{cursor:pointer}}strong{{color:#11614f}}</style>
-<main><small>OneDrive Hub　/　v1.1.0</small><h1>修改或重置网页密码</h1>
+<main><small>OneDrive Hub　/　v1.2.0</small><h1>修改或重置网页密码</h1>
 <p>管理网盘网页的 admin 登录方式。即使忘记独立网页密码，也能用 TrueNAS 管理员身份重设。</p>
 <p>当前模式　{mode}</p><strong role="status">{msg}</strong>
 <details><summary>使用方法　·　如何选择登录模式</summary><ol>
