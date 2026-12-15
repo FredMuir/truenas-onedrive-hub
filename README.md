@@ -2,16 +2,16 @@
 
 把 OneDrive 个人版接入 TrueNAS SCALE。常用目录保留 NAS 副本并双向同步，其他文件通过只读 WebDAV 按需打开。Ubuntu 只挂载 NAS，无需保存微软授权。
 
-**[下载 v1.0.0](https://github.com/FredMuir/truenas-onedrive-hub/releases/tag/v1.0.0)** · [安装与升级](INSTALL.md) · [版本记录](CHANGELOG.md)
+**[下载 v1.1.0](https://github.com/FredMuir/truenas-onedrive-hub/releases/tag/v1.1.0)** · [安装与升级](INSTALL.md) · [版本记录](CHANGELOG.md)
 
-## 两个应用
+## 一个应用，两个入口
 
-| TrueNAS 应用 | 用途 | HTTPS 端口 |
+| od-hub 内部服务 | 用途 | HTTPS 端口 |
 |---|---|---|
-| od-hub | 浏览、勾选常驻项、双向同步、缓存统计与只读 WebDAV | 18444 管理、18443 WebDAV |
-| od-hub-admin | 验证管理员身份，选择跟随 TrueNAS 密码或重置独立网页密码 | 18445 |
+| hub | 浏览、勾选常驻项、双向同步、缓存统计与只读 WebDAV | 18444 管理、18443 WebDAV |
+| settings | 验证管理员身份，选择跟随 TrueNAS 密码或重置独立网页密码 | 18445 |
 
-安装后，进入 TrueNAS 的「应用 → 已安装」，选择任一应用查看简介和操作说明。两个网页均有可展开的「使用方法」。
+安装后，进入 TrueNAS 的「应用 → 已安装」，选择 od-hub查看简介和操作说明。两个服务分别使用独立的容器网络，密码服务仅挂载登录策略目录与只读 TLS 文件。整应用重启时两个入口会同时中断。两个网页均有可展开的「使用方法」。
 
 ## 日常使用
 
@@ -30,7 +30,7 @@
 
 ## 项目文件
 
-- build.py 生成两个应用的 Compose 文件、TrueNAS 入口和说明。
+- build.py 生成单个应用的 Compose 文件、TrueNAS 入口和说明。
 - prepare.py 为新安装准备私有目录。升级时不要重新运行。
 - hub/hub.py 和 hub/index.html 提供同步引擎与管理页，hub/access.py 和 hub/manage.py 负责登录与密码设置。
 - hub/ubuntu.sh 为可选的全新 Ubuntu 客户端安装示例。已有挂载请先检查配置，不要覆盖。

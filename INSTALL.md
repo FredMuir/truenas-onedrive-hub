@@ -25,7 +25,7 @@ openssl s_client -connect 192.0.2.10:443 </dev/null 2>/dev/null | openssl x509 -
 python build.py --ip 192.0.2.10 --dataset /mnt/pool/drive --uid 3101:3101 --pin '替换为核对过的64位十六进制指纹，可带冒号'
 ```
 
-5. 进入 TrueNAS「应用 → 发现应用 → 自定义应用 → 通过 YAML 安装」。先创建 od-hub-admin，粘贴 generated/od-hub-admin.yaml 全文并等它运行，再用 generated/od-hub.yaml 创建 od-hub。文件使用兼容 YAML 的 JSON 语法，包含内嵌源码。需要能拉取 Python 与 rclone 镜像。
+5. 进入 TrueNAS「应用 → 发现应用 → 自定义应用 → 通过 YAML 安装」。仅创建 od-hub，粘贴 generated/od-hub.yaml 全文。文件使用兼容 YAML 的 JSON 语法，包含内嵌源码。需要能拉取 Python 与 rclone 镜像。
 6. 用 openssl x509 -in generated/private/cert.pem -noout -fingerprint -sha256 核对两个网页证书后再输入密码。访问 https://192.0.2.10:18444/ ，用 admin 和系统密码登录。先选一个云端测试目录，等待常驻成功。分别在 live 和云端写入不同的测试文件，每次点立即同步并确认另一端出现。通过 https://192.0.2.10:18443/ 用 odread 读取文件并查看缓存用量。只读账号可读取整个云盘。
 
 ## 可选 Ubuntu 客户端
@@ -46,8 +46,15 @@ ls ~/od-cloud
 ## 登录与维护
 
 - https://192.0.2.10:18445/password 使用系统 admin 验证，可切换到独立密码或恢复跟随。浏览器可能记住 Basic 登录，改密后用隐私窗口复核。应用接收系统密码并通过固定证书指纹的 HTTPS 向 NAS 验证，使用前请审查代码并信任宿主机。不要通过证书异常的页面输入密码。
-- NAS 管理证书变更时需重新核对指纹并重新构建两个应用。Hub 自签证书有效期一年，到期前更新 private 下的证书和对应私钥，重启两个应用并更新客户端信任。不要重新生成整个 private。
-- 备份两个 Compose 配置及完整 private 和 live，保护令牌和同步清单。升级前暂停全部，关闭写入，等待没有运行或待释放任务。只运行 build.py，按原参数更新两个应用。25.04 上若说明没有刷新，可在备份后逐个重新注册同名应用，保留挂载目录与卷。验证入口、常驻列表和 WebDAV 后恢复同步。失败时停用新版并用旧配置恢复，先核对云端及本地差异。
+- NAS 管理证书变更时需重新核对指纹并重新构建 od-hub。Hub 自签证书有效期一年，到期前更新 private 下的证书和对应私钥，重启 od-hub并更新客户端信任。不要重新生成整个 private。
+
+## 升级与回退
+
+1. 在独立目录解压新版本，检查发布包校验值。关闭客户端写入，暂停全部同步，等待运行和释放任务结束。私下备份所有旧应用的 Compose 配置及完整 private 和 live，记录暂停状态、规则和缓存上限。
+2. 只按原参数运行 build.py。不要运行 prepare.py 或 Ubuntu 初装脚本。检查挂载源、UID:GID、证书指纹及三个端口。升级期间网页和只读 WebDAV 会短暂中断。
+3. **仅从 v1.0.0 升级时**，先停用 od-hub-admin 以释放 18445，暂时保留该应用。用 generated/od-hub.yaml 更新 od-hub。若 TrueNAS 25.04 没有刷新应用说明，在备份后仅重新注册 od-hub，保留数据集和卷。不要同时启动两套同步任务。
+4. 验证 od-hub 运行、两个网页入口、登录方式、常驻列表、NFS 和 WebDAV 读取。binary 是一次性复制程序，成功退出属正常。恢复原暂停状态，检查同步成功及缓存。全部通过后才移除旧 od-hub-admin 注册，保留数据和卷。之后只需更新 od-hub。
+5. 若失败，暂停写入和同步，停止新版，恢复旧 od-hub 配置。回退到 v1.0.0 时再恢复旧 od-hub-admin。核对数据差异与任务记录再恢复同步，避免两套服务争用端口。
 - 同步失败先查活动记录、授权和磁盘空间。不要删除同步清单强行重建。首次以云端为准，后续使用 rclone bisync。遇到全部文件变更且两端文件名集合相同且非空时会以 --force 重试，文件名相同不代表内容相同。批量改写前请保留独立备份。
 
 ## 本地测试

@@ -1,3 +1,9 @@
+# OneDrive Hub v1.1.0
+
+- TrueNAS 只需安装一个 od-hub，应用详情提供网盘管理和密码重置入口。保留独立容器、网络和挂载权限。
+- 网页、WebDAV 端口、密码跟随与独立模式、同步规则、缓存和 Ubuntu 路径保持兼容。重启应用会同时中断两个网页及 WebDAV。
+- 从 v1.0.0 升级请先阅读 INSTALL.md。先停旧 od-hub-admin，验证新版正常后再移除旧应用。不要重新初始化 private。
+
 # OneDrive Hub v1.0.0
 
 首个公开版本，适用于 TrueNAS SCALE 25.04 和 OneDrive 个人版。

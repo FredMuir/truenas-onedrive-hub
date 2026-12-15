@@ -8,8 +8,8 @@ from pathlib import Path
 import re
 
 BASE = Path(__file__).parent / "hub"
-VERSION = "1.0.0"
-HUB = """## OneDrive Hub · v1.0.0
+VERSION = "1.1.0"
+HUB = """## OneDrive Hub · v1.1.0
 在 NAS 上选择性双向同步 OneDrive 个人版。常驻文件可通过 NFS 编辑，其他文件通过 WebDAV 只读访问。
 
 ### 使用方法
@@ -18,11 +18,7 @@ HUB = """## OneDrive Hub · v1.0.0
 3. 按需缓存默认 5 GiB。调整或清空会短暂断开 WebDAV。异常请查看「活动记录」。
 4. 释放前关闭写入。释放会校验并移除 NAS 副本，停止同步则保留副本。直接删除可能同步到云端。不要释放正在被其他应用使用的目录。
 
-密码管理见 od-hub-admin。请保留两个应用。"""
-ADMIN = """## OneDrive Hub Admin · v1.0.0
-管理网盘网页 admin 的登录方式。同步、常驻文件和只读缓存由 od-hub 负责。
-
-### 使用方法
+### 密码管理
 1. 点击「修改或重置密码」，核对当前登录模式，输入 TrueNAS 系统 admin 密码。无需旧 Hub 密码。
 2. 选择「恢复跟随 TrueNAS 密码」，或展开「改用独立的 Hub 密码」输入两次新密码并保存。
 3. 通过「网盘管理」重新登录。跟随模式最多缓存 30 秒，必要时用隐私窗口打开。
@@ -62,9 +58,10 @@ def build(ip, dataset, uid, pin):
     admin=service('manage.py',['manage.py','access.py'],[18445],
         [bind('/private/hub-auth','/policy'),bind('/private/cert.pem','/tls/cert.pem',True),bind('/private/key.pem','/tls/key.pem',True)],
         dict(POLICY_DIR='/policy'))
-    return {'od-hub-admin':{'x-notes':ADMIN,'x-portals':list(reversed(portals)),'services':{'settings':admin}},
-            'od-hub':{'x-notes':HUB,'x-portals':portals,'services':{'binary':binary,'hub':main},'volumes':{'binary':{}}}}
-
+    admin['networks']=['settings']
+    return {'od-hub':{'x-notes':HUB,'x-portals':portals,
+            'services':{'binary':binary,'settings':admin,'hub':main},
+            'networks':{'default':{},'settings':{}},'volumes':{'binary':{}}}}
 if __name__=='__main__':
     p=argparse.ArgumentParser()
     for key in ['ip','dataset','uid','pin']:p.add_argument('--'+key,required=True)
