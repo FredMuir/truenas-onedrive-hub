@@ -1,0 +1,71 @@
+<!doctype html><html lang="zh"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>云盘 · TrueNAS</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f5f7fb;color:#173351;font:14px/1.65 system-ui,"Microsoft Yahei"}main{max-width:1190px;margin:auto;padding:36px 4%}header,nav,.flex,.row{display:flex;align-items:center;gap:12px;flex-wrap:wrap}header{justify-content:space-between}h1{font-size:27px;margin:0;letter-spacing:-1px}small,.muted{color:#61778d}button,input{font:inherit;padding:8px 13px;border-radius:8px;background:white;color:inherit;border:1px solid #dae2ee}button{cursor:pointer}button:hover,.row:hover{background:#eef6ff}button.primary{background:#145cce;color:white;border-color:#145cce}button:disabled{opacity:.45}section{background:white;border:1px solid #e1e8f0;border-radius:16px;padding:20px;margin:20px 0;box-shadow:0 5px 20px #1a436004}nav{margin:25px 0 12px;border-bottom:1px solid #d8e1ea}nav button,.link{border:0;background:transparent}nav button{padding:12px 18px;border-radius:0;color:#5f7387}nav .active{border-bottom:3px solid #1765dc;color:#1765dc;font-weight:bold}.grow{flex:1;min-width:130px;overflow-wrap:anywhere}.row{padding:12px 5px;border-bottom:1px solid #eef2f6}.row button{text-align:left;padding:4px 8px}input[type=checkbox]{width:17px;height:17px;accent-color:#1563d2}progress{width:100%;height:10px;accent-color:#2179df}.tag{background:#eff5fc;color:#366797;padding:4px 10px;border-radius:7px;font-size:13px}.ok{background:#ddf6ed;color:#13745a}.bad,#err{color:#b03928}.big{font-size:20px;font-weight:bold}.folder{color:#d59621;font-size:19px}.file{color:#2872c1;font-size:19px}#menu{position:fixed;z-index:2;background:white;border:1px solid #d6e0ee;border-radius:12px;box-shadow:0 10px 40px #1a35552b;padding:6px;max-height:90vh;overflow:auto}#menu button{display:block;border:0;width:100%;text-align:left}#crumb{margin:14px 0}#crumb button{color:#1364cb;padding:4px}#err{white-space:pre-wrap;overflow-wrap:anywhere}#items{margin-top:12px}#limit{width:80px}#busy{overflow-wrap:anywhere}#search{min-width:140px}.date{font-size:12px;color:#62809b}.row:last-child{border:0}@media(max-width:680px){.date{display:none}.row{gap:5px}section{padding:12px}.row .grow{min-width:100px}main{padding:20px 3%}.size{display:none}}
+</style>
+<main><header><div><small>TrueNAS　 /　 OneDrive Hub　 ·　 v1.0.0</small><h1>我的云盘</h1></div><div class=flex><button id=all>暂停同步</button><button id=refresh>刷新目录</button></div></header>
+<p>在 NAS 上双向同步常用文件，保留 OneDrive 原目录。其余文件通过只读 WebDAV 按需打开。</p>
+<details style="border-left:3px solid #1765dc;background:#eaf2ff;padding:12px 18px;border-radius:8px">
+<summary style="cursor:pointer;font-weight:600">使用方法　·　选择常驻、编辑文件和释放空间</summary>
+<ol><li>在「云端文件」进入目录，勾选项目，点「始终保留」。选中目录会包含子项，父子不能重复选择。</li>
+<li>等「常驻管理」显示已常驻后，通过 NAS 的 live 共享编辑。每项约 3 分钟检查一次，右键或点 ⋯ 可立即同步、暂停或重试。</li>
+<li>只需查看时用「按需打开」。缓存目标是软限制，调整或清空会短暂断开只读网关。</li>
+<li>关闭写入后再「释放常驻空间」。校验通过后移除 NAS 副本；「停止同步」会保留副本。直接删除同步文件可能同时删除云端文件。</li></ol>
+<p>异常时先看「活动记录」。应用依赖的目录请勿释放。<a id="account" href="/password">管理网页密码 ↗</a></p></details>
+<section class=flex><div class=grow><small>按需缓存 · SSD</small><div id=usage class=big>正在连接</div><progress id=meter max=100 value=0></progress><div id=detail class=muted></div></div>
+<div class=grow><small>缓存目标 · GiB</small><div class=flex><input type=number min=1 max=100 id=limit><button id=change>调整</button><button id=flush>清空缓存</button></div></div>
+<div class=grow><small>双向同步 · 每 3 分钟检查</small><div id=summary class=big></div><div id=busy class=muted></div></div></section>
+<nav><button class=active>云端文件</button><button>常驻管理</button><button>活动记录</button></nav>
+<section><div class=flex id=bar><input class=grow placeholder="搜索当前目录" id=search><button id=select>全选当前结果</button><button id=clear>清空选择</button><button id=add class=primary>始终保留</button></div>
+<div id=crumb></div><div id=err role=alert></div><div id=items></div></section>
+<p class=muted>右键或点 ⋯ 管理文件。常驻目录可通过 NFS 编辑，云端入口只读。释放前须关闭编辑器，系统会下载比对内容。缓存约每 30 秒清理，打开中的文件可能使其短时超额。</p></main><div id=menu hidden></div>
+<script>
+document.getElementById('account').port='18445';
+const $=id=>document.getElementById(id), node=(tag,t='',cl='')=>{let n=document.createElement(tag);n.textContent=t;n.className=cl;return n},btn=(t,f)=>{let n=node('button',t,'link');n.onclick=f;return n};
+let data={pins:{},events:[]},path='',rows=[],tab=0,sel=new Map(),loading=false;
+const size=n=>n==null||n<0?'—':n>=1073741824?(n/1073741824).toFixed(2)+' GiB':n>=1048576?(n/1048576).toFixed(1)+' MiB':n>=1024?(n/1024).toFixed(1)+' KiB':n+' B';
+async function api(q){let r=await fetch('/',{method:'POST',headers:{'X-Hub':'1','Content-Type':'application/json'},body:JSON.stringify(q)});if(r.status===401)throw Error('登录失效，请刷新');let j=await r.json();if(!r.ok)throw Error(j.error||'连接失败');return j}
+function error(e){$('err').textContent=e.message||String(e)}
+async function update(q={op:'status'}){try{if(q.op!=='status')$('err').textContent='';data=await api(q);
+let c=data.cache;$('usage').textContent=c?size(c.bytesUsed)+' / '+data.limit+' GiB':'缓存服务未就绪';$('meter').value=c?100*c.bytesUsed/(data.limit*1073741824):0;
+$('detail').textContent=c?(c.files||0)+' 个缓存文件 · 已分配 '+size(c.allocated)+' · NAS 可用 '+size(data.free):'请检查 WebDAV 服务';
+if(!$('limit').value||q.op==='limit')$('limit').value=data.limit;
+$('summary').textContent=Object.keys(data.pins).length+' 项 · '+(data.paused?'已暂停':Object.values(data.pins).filter(x=>x.error).length+' 项异常');
+$('all').textContent=data.paused?'恢复同步':'暂停同步';$('busy').textContent=data.busy?'处理中　'+data.busy:'等待下一次检查';
+if(q.op==='add')sel.clear();draw()}catch(e){error(e)}}
+async function browse(p){if(loading)return;loading=true;$('err').textContent='';$('items').textContent='正在读取 OneDrive…';try{
+let list=await api({op:'list',path:p});rows=list.map(x=>({...x,path:p?p+'/'+x.name:x.name})).sort((a,b)=>b.dir-a.dir||a.name.localeCompare(b.name,'zh'));path=p;$('search').value='';tab=0
+}catch(e){error(e)}finally{loading=false;draw()}}
+function rule(p){return Object.keys(data.pins).find(k=>p===k||p.startsWith(k+'/'))}
+function status(p){let k=rule(p),r=data.pins[k];return !k?'仅云端':r.error?'需处理':data.busy===k?'处理中':r.release?'待释放':data.paused||r.pause?'已暂停':!r.ready?'等待下载':k===p?'已常驻':'随上级常驻'}
+function menu(e,x){e.preventDefault();e.stopPropagation();let m=$('menu'),p=x.path,k=rule(p),r=data.pins[k];m.replaceChildren();
+function item(t,f){m.append(btn(t,()=>{m.hidden=true;f()}))}
+if(x.dir)item('打开文件夹',()=>browse(p));
+else item('按需打开 · 只读',()=>window.open('https://'+location.hostname+':18443/'+p.split('/').map(encodeURIComponent).join('/'),'_blank','noopener,noreferrer'));
+if(!r)item('始终保留在 NAS',()=>update({op:'add',items:[x]}));
+else if(k!==p)item('管理上级常驻规则',()=>{tab=1;draw()});
+else{item('立即同步 / 重试',()=>update({op:'now',path:p}));item(r.pause?'继续同步':'暂停此项',()=>update({op:'pause',path:p}));
+item('仅云端 · 释放常驻空间',()=>{if(confirm('请先关闭此路径的所有写入。将下载校验，匹配后清除 NAS 常驻副本，云端保留。\n'+p))update({op:'release',path:p})});
+item('停止同步 · 保留本地副本',()=>{if(confirm('会留下独立的本地文件。重新常驻前必须手工处理该副本。\n'+p))update({op:'detach',path:p})})}
+item('复制相对路径',()=>navigator.clipboard.writeText(p).catch(error));m.hidden=false;m.style.left=Math.max(0,Math.min(e.clientX,innerWidth-m.offsetWidth-8))+'px';m.style.top=Math.max(0,Math.min(e.clientY,innerHeight-m.offsetHeight-8))+'px'}
+function visible(){return rows.filter(x=>x.name.toLowerCase().includes($('search').value.toLowerCase()))}
+function draw(){
+ document.querySelectorAll('nav button').forEach((b,i)=>b.classList.toggle('active',i===tab));$('bar').hidden=tab!==0;$('bar').style.display=tab?'none':'flex';
+ let c=$('crumb');c.replaceChildren();if(!tab){c.append(btn('OneDrive',()=>browse('')));let d='';if(path)for(let n of path.split('/')){d=d?d+'/'+n:n;let a=d;c.append(' / ',btn(n,()=>browse(a)))}}
+ $('add').textContent='始终保留 ('+sel.size+')';$('add').disabled=!sel.size;
+ if(loading)return;let a=$('items');a.replaceChildren();if(tab===2){for(let msg of data.events)a.append(node('div',msg,'row'));if(!data.events.length)a.textContent='尚无活动';return}
+ let list=tab?Object.entries(data.pins).map(([p,r])=>({path:p,name:p,dir:r.dir})):visible();
+ if(!list.length)a.textContent=tab?'尚未设置常驻项':'没有匹配项';
+ for(let x of list){let p=x.path,r=data.pins[p],tr=node('div','','row'),cb=node('input');cb.type='checkbox';cb.checked=sel.has(p)||!!rule(p);cb.disabled=!!rule(p);cb.onchange=()=>{if(cb.checked)sel.set(p,x);else sel.delete(p);draw()};
+ if(!tab)tr.append(cb);let title=node('div','','grow');title.append(btn(x.name,()=>x.dir?browse(p):cb.click()));if(r?.error)title.append(node('div',r.error,'bad'));
+ if(tab&&r?.last)title.append(node('div','上次成功　'+new Date(r.last*1000).toLocaleString(),'muted'));
+ let s=status(p);tr.append(node('span',x.dir?'▰':'▤',x.dir?'folder':'file'),title,node('span',x.date||'','date'),node('span',x.dir?'':size(x.size),'size'),node('span',s,'tag '+(s.includes('常驻')?'ok':s==='需处理'?'bad':'')),btn('⋯',e=>menu(e,x)));tr.oncontextmenu=e=>menu(e,x);a.append(tr)}
+}
+document.onclick=()=>{$('menu').hidden=true};document.onkeydown=e=>{if(e.key==='Escape')$('menu').hidden=true};
+document.querySelectorAll('nav button').forEach((b,i)=>b.onclick=()=>{tab=i;draw()});
+$('search').oninput=draw;$('select').onclick=()=>{for(let x of visible())if(!rule(x.path))sel.set(x.path,x);draw()};$('clear').onclick=()=>{sel.clear();draw()};
+$('add').onclick=()=>update({op:'add',items:[...sel.values()]});$('all').onclick=()=>update({op:'pauseAll'});$('refresh').onclick=()=>browse(path);
+$('flush').onclick=()=>{if(confirm('将断开只读 WebDAV 并清空按需缓存，常驻副本不受影响。继续？'))update({op:'clearCache'})};
+$('change').onclick=()=>{if(confirm('调整将重启只读 WebDAV，可能中断正在读取的文件。继续？'))update({op:'limit',value:$('limit').value})};
+update();browse('');setInterval(()=>{if($('menu').hidden)update()},10000)
+</script></html>
